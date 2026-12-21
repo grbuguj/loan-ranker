@@ -1,14 +1,23 @@
 from dataclasses import replace
 
 from loan_ranker.core.filters import (
+    check_affordability,
     check_amount,
     check_eligibility,
     check_purpose,
     check_rate_available,
     check_repayment,
     check_term,
+    evaluate_filters,
 )
-from loan_ranker.core.models import CreditBand, JobType, Purpose, Repayment, RuleStatus
+from loan_ranker.core.models import (
+    CreditBand,
+    IncomeBand,
+    JobType,
+    Purpose,
+    Repayment,
+    RuleStatus,
+)
 from tests.core.samples import CUSTOMER, PRODUCT
 
 
@@ -124,3 +133,55 @@ def test_rate_available_excludes_when_rate_missing() -> None:
     assert result.status is RuleStatus.EXCLUDE
     assert result.reason is not None
     assert "700점 이하" in result.reason
+
+
+def test_affordability_passes_when_ratio_under_40_percent() -> None:
+    # 기존 월 50만 + 새 월 약 31만, 연소득 3,000만 → 약 32%
+    result = check_affordability(CUSTOMER, PRODUCT)
+
+    assert result.rule_id == "affordability"
+    assert result.status is RuleStatus.PASS
+
+
+def test_affordability_warns_when_ratio_over_40_percent() -> None:
+    # 같은 상환액에 연소득 2,400만 → 약 40.5%
+    customer = replace(CUSTOMER, income_band=IncomeBand.LT_30M)
+
+    result = check_affordability(customer, PRODUCT)
+
+    assert result.status is RuleStatus.WARN
+    assert result.reason is not None
+    assert "40" in result.reason
+
+
+def test_affordability_passes_when_rate_missing() -> None:
+    # 금리가 없으면 계산할 수 없음 → 금리 규칙이 이미 제외하므로 여기선 통과로 둔다
+    customer = replace(CUSTOMER, credit_band=CreditBand.LE_700)
+
+    result = check_affordability(customer, PRODUCT)
+
+    assert result.status is RuleStatus.PASS
+
+
+def test_evaluate_passes_when_all_rules_pass() -> None:
+    result = evaluate_filters(CUSTOMER, PRODUCT)
+
+    assert result.product_id == PRODUCT.product_id
+    assert result.status is RuleStatus.PASS
+    assert len(result.rules) == 7
+
+
+def test_evaluate_takes_worst_status_warn() -> None:
+    customer = replace(CUSTOMER, income_band=IncomeBand.LT_30M)
+
+    result = evaluate_filters(customer, PRODUCT)
+
+    assert result.status is RuleStatus.WARN
+
+
+def test_evaluate_exclude_beats_warn() -> None:
+    customer = replace(CUSTOMER, income_band=IncomeBand.LT_30M, purpose=Purpose.HOUSING)
+
+    result = evaluate_filters(customer, PRODUCT)
+
+    assert result.status is RuleStatus.EXCLUDE

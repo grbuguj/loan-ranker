@@ -1,6 +1,18 @@
 """고객이 받을 수 있는 상품인지 규칙별로 판정한다."""
 
-from loan_ranker.core.models import Customer, Product, RuleResult, RuleStatus
+from loan_ranker.config import (
+    AFFORDABILITY_WARN_RATIO,
+    EXISTING_PAYMENT_REPRESENTATIVE,
+    INCOME_REPRESENTATIVE,
+)
+from loan_ranker.core.models import (
+    Customer,
+    FilterResult,
+    Product,
+    RuleResult,
+    RuleStatus,
+)
+from loan_ranker.core.pricing import calc_payment
 
 
 def check_purpose(customer: Customer, product: Product) -> RuleResult:
@@ -67,3 +79,45 @@ def check_rate_available(customer: Customer, product: Product) -> RuleResult:
         RuleStatus.EXCLUDE,
         f"{customer.credit_band.value} 구간은 이 상품의 금리 정보가 없습니다",
     )
+
+
+def check_affordability(customer: Customer, product: Product) -> RuleResult:
+    """상환 부담 비율이 기준을 넘으면 경고한다. 제외하지는 않는다.
+
+    비율 = (기존 월 상환액 + 새 월 상환액) × 12 ÷ 연소득
+    금리가 없으면 계산할 수 없으므로 통과로 둔다 (금리 규칙이 이미 제외한다).
+    """
+    rate = product.rates_by_band[customer.credit_band]
+    if rate is None:
+        return RuleResult("affordability", RuleStatus.PASS)
+
+    new_monthly, _ = calc_payment(customer.amount, rate, customer.term_months, customer.repayment)
+    existing_monthly = EXISTING_PAYMENT_REPRESENTATIVE[customer.existing_payment_band]
+    income = INCOME_REPRESENTATIVE[customer.income_band]
+    ratio = (existing_monthly + new_monthly) * 12 / income
+
+    if ratio <= AFFORDABILITY_WARN_RATIO:
+        return RuleResult("affordability", RuleStatus.PASS)
+    return RuleResult(
+        "affordability",
+        RuleStatus.WARN,
+        f"상환 부담 비율이 약 {ratio:.1%}로 기준 40%를 넘습니다",
+    )
+
+
+_SEVERITY = {RuleStatus.PASS: 0, RuleStatus.WARN: 1, RuleStatus.EXCLUDE: 2}
+
+
+def evaluate_filters(customer: Customer, product: Product) -> FilterResult:
+    """일곱 규칙을 모두 돌려 최종 판정을 낸다. 가장 나쁜 판정이 최종이다."""
+    rules = (
+        check_purpose(customer, product),
+        check_term(customer, product),
+        check_repayment(customer, product),
+        check_eligibility(customer, product),
+        check_amount(customer, product),
+        check_rate_available(customer, product),
+        check_affordability(customer, product),
+    )
+    status = max((r.status for r in rules), key=lambda s: _SEVERITY[s])
+    return FilterResult(product_id=product.product_id, status=status, rules=rules)
