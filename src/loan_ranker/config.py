@@ -18,3 +18,7 @@ EXISTING_PAYMENT_REPRESENTATIVE: dict[ExistingPaymentBand, int] = {
     ExistingPaymentBand.LT_500K: 500_000,
     ExistingPaymentBand.GE_500K: 1_000_000,
 }
+
+# 입력 검사 기준
+MAX_LOAN_AMOUNT = 100_000_000  # 희망 금액 상한 (원, 데모 기준)
+ALLOWED_TERMS_MONTHS = frozenset({12, 24, 36, 60})
