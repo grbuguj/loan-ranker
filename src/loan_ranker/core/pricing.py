@@ -1,6 +1,6 @@
 """예상 금리로 월 상환액과 총이자를 계산한다."""
 
-from loan_ranker.core.models import Repayment
+from loan_ranker.core.models import Customer, PricedProduct, Product, Repayment
 
 
 def calc_payment(
@@ -37,3 +37,20 @@ def calc_payment(
         monthly = top / bottom
 
     return round(monthly), round(monthly * term_months - amount)
+
+
+def price_product(customer: Customer, product: Product) -> PricedProduct:
+    """고객 신용 구간의 공시 금리로 상품 하나의 상환액을 계산한다.
+
+    금리가 없는 상품은 호출하면 안 된다 (금리 규칙이 먼저 제외한다).
+    """
+    rate = product.rates_by_band[customer.credit_band]
+    if rate is None:
+        raise ValueError("금리가 없는 상품은 계산할 수 없습니다")
+    monthly, total = calc_payment(customer.amount, rate, customer.term_months, customer.repayment)
+    return PricedProduct(
+        product_id=product.product_id,
+        expected_rate=rate,
+        monthly_payment=monthly,
+        total_interest=total,
+    )
