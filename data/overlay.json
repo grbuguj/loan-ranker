@@ -1,0 +1,24 @@
+{
+  "_note": "시연용 가정값입니다. 은행의 실제 대출 조건이 아닙니다. 목적·한도·기간·상환방식·대상은 공시 API에 없어서 규칙이 동작하는 모습을 보이려고 임의로 정했습니다. 금리만 실제 공시 값입니다.",
+  "default": {"purposes": ["LIVING", "REFINANCE"], "max_amount": 30000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED", "OTHER"]},
+  "products": {
+    "0010001_CR0001A_1": {"_bank": "우리은행", "purposes": ["LIVING", "REFINANCE", "HOUSING"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE"]},
+    "0010002_SC001217_1": {"_bank": "SC제일은행", "purposes": ["LIVING", "REFINANCE"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE"]},
+    "0010016_WR0001F_1": {"_bank": "아이엠뱅크", "purposes": ["LIVING", "HOUSING", "OTHER"], "max_amount": 50000000, "terms_months": [12, 24, 36], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED"]},
+    "0010017_1300_1": {"_bank": "부산은행", "purposes": ["LIVING", "REFINANCE", "OTHER"], "max_amount": 50000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED"]},
+    "0010019_1_1": {"_bank": "광주은행", "purposes": ["LIVING", "REFINANCE", "OTHER"], "max_amount": 50000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED", "OTHER"]},
+    "0010020_WR0001F_1": {"_bank": "제주은행", "purposes": ["LIVING", "OTHER"], "max_amount": 30000000, "terms_months": [12, 24, 36], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED"]},
+    "0010022_CR0001A_1": {"_bank": "전북은행", "purposes": ["LIVING", "REFINANCE", "HOUSING", "OTHER"], "max_amount": 30000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED", "OTHER"]},
+    "0010024_CR0001A_1": {"_bank": "경남은행", "purposes": ["LIVING", "REFINANCE", "HOUSING"], "max_amount": 50000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE"]},
+    "0010026_21_1": {"_bank": "중소기업은행", "purposes": ["LIVING", "REFINANCE", "OTHER"], "max_amount": 70000000, "terms_months": [12, 24, 36], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED"]},
+    "0010030_1_1": {"_bank": "한국산업은행", "purposes": ["LIVING"], "max_amount": 50000000, "terms_months": [12, 24, 36], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE"]},
+    "0010927_KB200200000001_1": {"_bank": "국민은행", "purposes": ["LIVING", "REFINANCE", "HOUSING"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE"]},
+    "0011625_CR0001A_1": {"_bank": "신한은행", "purposes": ["LIVING", "REFINANCE", "HOUSING"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE"]},
+    "0013175_CR0001A_1": {"_bank": "농협은행", "purposes": ["LIVING", "REFINANCE", "HOUSING", "OTHER"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED"]},
+    "0013909_1_1": {"_bank": "하나은행", "purposes": ["LIVING", "REFINANCE", "HOUSING"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED"]},
+    "0014674_010200010000000001_1": {"_bank": "케이뱅크", "purposes": ["LIVING", "REFINANCE"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED"]},
+    "0014807_601_1": {"_bank": "수협은행", "purposes": ["LIVING", "REFINANCE"], "max_amount": 50000000, "terms_months": [12, 24, 36], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE"]},
+    "0015130_030020001_1": {"_bank": "카카오뱅크", "purposes": ["LIVING", "REFINANCE", "HOUSING", "OTHER"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED", "OTHER"]},
+    "0017801_20-01-03-311-0001_1": {"_bank": "토스뱅크", "purposes": ["LIVING", "REFINANCE", "HOUSING", "OTHER"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED", "OTHER"]}
+  }
+}
