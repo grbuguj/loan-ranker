@@ -23,6 +23,7 @@ from loan_ranker.core.models import (
     RateSource,
     Repayment,
     RuleStatus,
+    TextSource,
 )
 from loan_ranker.core.validate import validate_customer
 from loan_ranker.pipeline import run_pipeline
@@ -47,80 +48,11 @@ DEFAULTS: dict[str, object] = {
     "credit": CreditBand.FROM_801_TO_900,
 }
 
-CSS = """
-<style>
-:root { --blue:#3182F6; --text:#191F28; --mid:#4E5968; --sub:#6B7684; --bg:#F2F4F6; }
-header[data-testid="stHeader"], footer { display: none; }
-[data-testid="stAppViewContainer"], [data-testid="stMain"] { background: var(--bg); }
-[data-testid="stMain"] { overflow: hidden; }
-html, body, .stApp, .stApp button, .stApp input {
-  font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-}
+MAX_AMOUNT_MAN = 10_000
+AMOUNT_CHIPS = [100, 500, 1_000]
 
-/* 앱 틀: 화면 높이에 딱 맞고, 바깥은 스크롤되지 않는다 */
-[data-testid="stMainBlockContainer"] {
-  position: relative; box-sizing: border-box; width: 100%; max-width: 430px;
-  height: 100dvh; padding: 0; background: #fff; overflow: hidden;
-}
-@media (min-width: 640px) {
-  [data-testid="stMainBlockContainer"] {
-    height: min(820px, calc(100dvh - 32px)); margin-top: 16px;
-    border-radius: 32px; box-shadow: 0 8px 40px rgba(0, 27, 55, .10);
-  }
-}
-[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] { gap: 10px; }
-
-/* 내용이 길면 이 안에서만 스크롤되고, 아래 버튼은 그대로 있다 */
-.st-key-scroll {
-  position: absolute; inset: 0 0 86px; width: auto !important; box-sizing: border-box;
-  display: block !important; overflow: hidden auto; padding: 24px 20px 8px; scrollbar-width: none;
-}
-.st-key-scroll > * + * { margin-top: 10px; }
-
-/* 입력칸: 휴대폰에서도 두 칸씩 나란히 */
-[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 10px; }
-[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
-[data-testid="stWidgetLabel"] p { font-size: 13px; color: var(--sub); }
-.stApp input { font-size: 16px; }
-
-/* 아래 고정 버튼 */
-.st-key-cta { position: absolute; left: 20px; right: 20px; bottom: 20px; width: auto !important; }
-.st-key-cta button {
-  height: 54px; border: 0; border-radius: 16px; background: var(--blue); color: #fff;
-}
-.st-key-cta button:hover, .st-key-cta button:active { background: #1B64DA; color: #fff; }
-.st-key-cta button p { font-size: 17px; font-weight: 700; }
-
-.title { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1.35; }
-.desc { font-size: 13px; color: var(--sub); margin-top: 4px; }
-
-.best { background: var(--blue); color: #fff; border-radius: 20px; padding: 16px 18px; }
-.best .top { display: flex; justify-content: space-between; font-size: 13px; }
-.best .name { font-size: 16px; font-weight: 700; margin-top: 6px; }
-.best .rate { font-size: 32px; font-weight: 800; line-height: 1.2; }
-.best .pay { font-size: 14px; }
-.best { line-height: 1.4; }
-.list { margin-top: 8px; }
-.list details { border-bottom: 1px solid var(--bg); }
-.list summary {
-  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px;
-  padding: 7px 0; cursor: pointer; list-style: none; line-height: 1.3;
-}
-.list summary::-webkit-details-marker { display: none; }
-.no { font-size: 14px; font-weight: 700; color: var(--blue); }
-.bank { font-size: 15px; font-weight: 600; color: var(--text); }
-.pay-s { font-size: 12px; color: var(--sub); }
-.rate-s { font-size: 16px; font-weight: 700; color: var(--text); }
-.warn { font-size: 11px; font-weight: 600; color: #B45309; background: #FFF4E5;
-  border-radius: 6px; padding: 2px 6px; margin-left: 4px; }
-.more { font-size: 13px; color: var(--mid); line-height: 1.55; background: #F9FAFB;
-  border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
-.sect { font-size: 13px; font-weight: 700; color: var(--mid); margin: 16px 0 4px; }
-.assume { display: inline-block; font-size: 12px; color: var(--mid); background: var(--bg);
-  border-radius: 8px; padding: 4px 8px; margin-top: 8px; }
-.foot { font-size: 11px; color: var(--sub); margin-top: 12px; }
-</style>
-"""
+# 공시의 정식 이름이 길거나 낯선 은행은 흔히 부르는 이름으로 보여 준다
+SHORT_NAMES = {"한국스탠다드차타드은행": "SC제일은행", "중소기업은행": "기업은행"}
 
 
 def enum_select[E: Enum](label: str, enum_cls: type[E], key: str) -> E:
@@ -131,48 +63,74 @@ def enum_select[E: Enum](label: str, enum_cls: type[E], key: str) -> E:
 
 
 def bank_name(item: RankedItem) -> str:
-    return escape(item.product.company_name.replace("주식회사", "").strip())
+    name = item.product.company_name.replace("주식회사", "").strip()
+    return escape(SHORT_NAMES.get(name, name))
 
 
-def warn_badge(item: RankedItem) -> str:
-    return '<span class="warn">상환 부담</span>' if item.filter.status is RuleStatus.WARN else ""
-
-
-def best_card(item: RankedItem) -> str:
-    """1위 상품을 크게 보여 주는 카드."""
-    assert item.priced is not None  # 순위 항목은 항상 가격이 있다
+def app_bar(title: str, step: int) -> str:
+    """상단 바와 진행 막대. 고객정보 확인(1) → 조건 입력(2) → 상품 비교(3) → 신청(4)."""
     return (
-        f'<div class="best"><div class="top"><span>예상 금리가 가장 낮아요</span>'
-        f"<span>{warn_badge(item)}</span></div>"
-        f'<div class="name">{bank_name(item)} · {escape(item.product.product_name)}</div>'
-        f'<div class="rate">{item.priced.expected_rate:.2f}%</div>'
-        f'<div class="pay">월 {item.priced.monthly_payment:,}원 · '
-        f"총이자 {item.priced.total_interest:,}원</div></div>"
+        f'<div class="bar">{title}<span><b>{step}</b> / 4</span></div>'
+        f'<div class="track"><i style="width:{step * 25}%"></i></div>'
     )
 
 
-def item_row(item: RankedItem) -> str:
-    """순위 한 줄. 누르면 설명이 펼쳐진다."""
-    assert item.priced is not None
+def key_value(label: str, value: str, extra: str = "") -> str:
+    return f'<div class="kv {extra}"><span>{label}</span><b class="num">{value}</b></div>'
+
+
+def item_row(item: RankedItem, amount: int, repayment: Repayment) -> str:
+    """순위 한 줄. 누르면 상환 내역이 펼쳐진다."""
+    assert item.priced is not None  # 순위 항목은 항상 가격이 있다
+    monthly, interest = item.priced.monthly_payment, item.priced.total_interest
+    is_bullet = repayment is Repayment.BULLET
+    monthly_label = "월 이자" if is_bullet else "월 상환액"
+    warnings = [
+        escape(r.reason) for r in item.filter.rules if r.status is RuleStatus.WARN and r.reason
+    ]
+    tag = '<span class="tag">상환 부담</span>' if warnings else ""
+
+    detail = key_value(monthly_label, f"{monthly:,}원")
+    if is_bullet:
+        detail += key_value("만기에 갚을 원금", f"{amount:,}원")
+    detail += key_value("총이자", f"{interest:,}원")
+    detail += key_value("총 상환금액", f"{amount + interest:,}원", "sum")
+    detail += "".join(f'<div class="caution">{w}</div>' for w in warnings)
+    # 템플릿 문장은 위 표와 내용이 같으므로, AI가 쓴 설명일 때만 덧붙인다
+    if item.explanation_source is TextSource.AI:
+        detail += f'<div class="note">{escape(item.explanation)}</div>'
+
+    name = bank_name(item)
+    product = escape(
+        "".join(item.product.product_name.splitlines())
+    )  # 공시 원문에 줄바꿈이 섞여 있다
     return (
-        f'<details><summary><span class="no">{item.rank}</span>'
-        f'<span><span class="bank">{bank_name(item)}</span>{warn_badge(item)}'
-        f'<br><span class="pay-s">월 {item.priced.monthly_payment:,}원</span></span>'
-        f'<span class="rate-s">{item.priced.expected_rate:.2f}%</span></summary>'
-        f'<div class="more"><b>{escape(item.product.product_name)}</b><br>'
-        f"{escape(item.explanation)}</div></details>"
+        f'<details class="item {"first" if item.rank == 1 else ""}"><summary>'
+        f'<span class="no num">{item.rank}</span><span class="logo">{name[0]}</span>'
+        f'<div><div class="bank">{name}{tag}</div>'
+        f'<div class="prod">{product}</div></div>'
+        f'<div class="right num"><div class="rate">연 {item.priced.expected_rate:.2f}%</div>'
+        f'<div class="pay">월 {monthly:,}원</div></div>'
+        f'<span class="chev"></span></summary><div class="detail">{detail}</div></details>'
     )
 
 
 def excluded_row(item: RankedItem) -> str:
-    """제외된 상품 한 줄. 누르면 사유가 펼쳐진다."""
+    """제외된 상품과 사유."""
     reasons = "<br>".join(
         escape(r.reason) for r in item.filter.rules if r.status is RuleStatus.EXCLUDE and r.reason
     )
+    name = bank_name(item)
     return (
-        f'<details><summary><span class="no">–</span><span class="bank">{bank_name(item)}</span>'
-        f'<span class="pay-s">사유 보기</span></summary><div class="more">{reasons}</div></details>'
+        f'<div class="out"><span class="logo">{name[0]}</span>'
+        f'<div><div class="bank">{name}</div><div class="why">{reasons}</div></div></div>'
     )
+
+
+def add_amount(man: int) -> None:
+    """금액 버튼을 누르면 더한다. 상한을 넘지 않는다."""
+    current = int(st.session_state.amount_man or 0)
+    st.session_state.amount_man = min(current + man, MAX_AMOUNT_MAN)
 
 
 def read_customer() -> Customer:
@@ -181,7 +139,7 @@ def read_customer() -> Customer:
     return Customer(
         purpose=s.purpose,
         purpose_note=s.purpose_note or None,
-        amount=int(s.amount_man) * WON_PER_MAN,
+        amount=int(s.amount_man or 0) * WON_PER_MAN,
         term_months=s.term,
         repayment=s.repayment,
         job_type=s.job,
@@ -193,33 +151,59 @@ def read_customer() -> Customer:
 
 
 def show_input() -> None:
-    with st.container(key="scroll"):
-        st.html(
-            '<div class="title">나에게 맞는 대출 찾기</div>'
-            '<div class="desc">은행 신용대출을 예상 금리가 낮은 순서로 보여 드려요</div>'
-        )
-        st.number_input("희망 금액 (만원)", min_value=0, step=100, key="amount_man")
-        left, right = st.columns(2)
-        with left:
-            enum_select("대출 목적", Purpose, "purpose")
-            enum_select("상환 방식", Repayment, "repayment")
-            enum_select("연소득", IncomeBand, "income")
-        with right:
-            st.selectbox(
+    with st.container(key="appbar"):
+        st.html(app_bar("대출 조건 확인", step=2))
+
+    with st.container(key="scroll_cta"):
+        with st.container(key="sec_loan"):
+            st.html('<div class="sec">얼마가 필요하세요?</div>')
+            st.number_input(
+                "희망 금액 (만원)",
+                min_value=0,
+                step=100,
+                key="amount_man",
+                label_visibility="collapsed",
+            )
+            with st.container(key="chips", horizontal=True):
+                for man in AMOUNT_CHIPS:
+                    st.button(f"+{man:,}만", key=f"add_{man}", on_click=add_amount, args=(man,))
+            st.html('<div class="lab">대출 기간</div>')
+            st.segmented_control(
                 "대출 기간",
                 [12, 24, 36, 60],
                 format_func=lambda m: f"{m}개월",
                 key="term",
-                filter_mode=None,
+                required=True,
+                width="stretch",
+                label_visibility="collapsed",
             )
+            st.html('<div class="lab">상환 방식</div>')
+            st.segmented_control(
+                "상환 방식",
+                list(Repayment),
+                format_func=lambda r: r.value,
+                key="repayment",
+                required=True,
+                width="stretch",
+                label_visibility="collapsed",
+            )
+            enum_select("대출 목적", Purpose, "purpose")
+            if st.session_state.purpose is Purpose.OTHER:
+                st.text_input(
+                    "어떤 목적인가요?",
+                    key="purpose_note",
+                    placeholder="어떤 목적인지 적어 주세요",
+                    label_visibility="collapsed",
+                )
+        with st.container(key="sec_me"):
+            st.html('<div class="sec">내 정보</div>')
             enum_select("직업", JobType, "job")
+            enum_select("연소득", IncomeBand, "income")
             enum_select("기존 대출 상환액", ExistingPaymentBand, "existing")
-        enum_select("신용점수", CreditBand, "credit")
-        if st.session_state.purpose is Purpose.OTHER:
-            st.text_input("어떤 목적인가요?", key="purpose_note")
+            enum_select("신용점수", CreditBand, "credit")
 
     with st.container(key="cta"):
-        submitted = st.button("상품 찾아보기", width="stretch")
+        submitted = st.button("금리 비교하기", key="submit", width="stretch")
     if not submitted:
         return
 
@@ -244,35 +228,50 @@ def show_input() -> None:
 
 def show_result(result: PipelineResult) -> None:
     s = st.session_state
-    parts = [
-        f'<div class="title">받을 수 있는 상품 {len(result.items)}개</div>'
-        f'<div class="desc">{int(s.amount_man):,}만원 · {s.term}개월 · '
-        f"{s.repayment.value} · {s.credit.value}</div>"
-        '<div class="assume">목적·한도·기간·상환방식·대상 조건은 시연용 가정이에요</div>'
-    ]
-    if result.items:
-        parts.append(f'<div style="margin-top:12px">{best_card(result.items[0])}</div>')
-        parts.append(f'<div class="list">{"".join(map(item_row, result.items[1:]))}</div>')
-    else:
-        parts.append('<div class="more">조건에 맞는 상품이 없어요. 조건을 바꿔 보세요.</div>')
-    if result.excluded:
-        rows = "".join(map(excluded_row, result.excluded))
-        parts.append(f'<div class="sect">제외된 상품 {len(result.excluded)}개</div>')
-        parts.append(f'<div class="list">{rows}</div>')
-    source = "실시간 조회" if result.rate_source is RateSource.LIVE else "저장된 자료"
-    month = f"{result.rate_base_month[:4]}년 {int(result.rate_base_month[4:])}월"
-    parts.append(f'<div class="foot">금리: 금융감독원 {month} 공시 · {source}</div>')
-
-    with st.container(key="scroll"):
-        st.html("".join(parts))
-    with st.container(key="cta"):
-        if st.button("조건 바꾸기", width="stretch"):
+    amount = int(s.amount_man) * WON_PER_MAN
+    with st.container(key="appbar"):
+        if st.button("뒤로", key="back", icon=":material/arrow_back_ios_new:"):
             del s.result
             st.rerun()
+        st.html(app_bar("상품 비교", step=3))
+
+    if result.items:
+        best = result.items[0].priced
+        assert best is not None
+        headline = f"가장 낮은 예상 금리는<br><em>연 {best.expected_rate:.2f}%</em>예요"
+    else:
+        headline = "조건에 맞는 상품이 없어요<br>조건을 바꿔 보세요"
+    parts = [
+        f'<div class="block"><div class="hl num">{headline}</div>'
+        f'<div class="cond">{int(s.amount_man):,}만원 · {s.term}개월 · '
+        f"{s.repayment.value} · 신용 {s.credit.value}</div></div>"
+    ]
+    if result.items:
+        rows = "".join(item_row(item, amount, s.repayment) for item in result.items)
+        parts.append(
+            f'<div class="block list"><div class="listhead"><div class="sec">'
+            f"상품 {len(result.items)}개</div><span>예상 금리 낮은 순</span></div>"
+            f'<div class="demo">금리는 실제 공시, 가입 조건은 시연용 가정이에요</div>{rows}</div>'
+        )
+    if result.excluded:
+        rows = "".join(map(excluded_row, result.excluded))
+        parts.append(
+            f'<details class="block fold"><summary>조건이 맞지 않는 상품 {len(result.excluded)}개'
+            f'<span class="chev"></span></summary>{rows}</details>'
+        )
+    source = "실시간 조회" if result.rate_source is RateSource.LIVE else "저장된 자료"
+    month = f"{result.rate_base_month[:4]}년 {int(result.rate_base_month[4:])}월"
+    parts.append(
+        f'<div class="legal">예상 금리는 금융감독원 {month} 공시({source})의 신용점수 구간별 '
+        "평균 금리예요. 실제 금리와 한도는 은행 심사에 따라 달라질 수 있어요.<br>"
+        "목적·한도·기간·상환방식·대상 조건은 은행의 실제 조건이 아닌 시연용 가정이에요.</div>"
+    )
+    with st.container(key="scroll"):
+        st.html("".join(parts))
 
 
-st.set_page_config(page_title="대출 찾기", layout="centered")
-st.html(CSS)
+st.set_page_config(page_title="대출 금리 비교", layout="centered")
+st.html(ROOT / "assets" / "app.css")
 
 # 결과 화면에서는 입력칸이 사라지므로, 값을 다시 넣어 돌아왔을 때도 남아 있게 한다
 for name, default in DEFAULTS.items():
