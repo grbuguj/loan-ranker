@@ -81,22 +81,23 @@ def check_rate_available(customer: Customer, product: Product) -> RuleResult:
     )
 
 
+def affordability_ratio(customer: Customer, product: Product) -> float | None:
+    """상환 부담 비율 = (기존 월 상환액 + 새 월 상환액) × 12 ÷ 연소득. 금리가 없으면 None."""
+    rate = product.rates_by_band[customer.credit_band]
+    if rate is None:
+        return None
+    new_monthly, _ = calc_payment(customer.amount, rate, customer.term_months, customer.repayment)
+    existing_monthly = EXISTING_PAYMENT_REPRESENTATIVE[customer.existing_payment_band]
+    return (existing_monthly + new_monthly) * 12 / INCOME_REPRESENTATIVE[customer.income_band]
+
+
 def check_affordability(customer: Customer, product: Product) -> RuleResult:
     """상환 부담 비율이 기준을 넘으면 경고한다. 제외하지는 않는다.
 
-    비율 = (기존 월 상환액 + 새 월 상환액) × 12 ÷ 연소득
     금리가 없으면 계산할 수 없으므로 통과로 둔다 (금리 규칙이 이미 제외한다).
     """
-    rate = product.rates_by_band[customer.credit_band]
-    if rate is None:
-        return RuleResult("affordability", RuleStatus.PASS)
-
-    new_monthly, _ = calc_payment(customer.amount, rate, customer.term_months, customer.repayment)
-    existing_monthly = EXISTING_PAYMENT_REPRESENTATIVE[customer.existing_payment_band]
-    income = INCOME_REPRESENTATIVE[customer.income_band]
-    ratio = (existing_monthly + new_monthly) * 12 / income
-
-    if ratio <= AFFORDABILITY_WARN_RATIO:
+    ratio = affordability_ratio(customer, product)
+    if ratio is None or ratio <= AFFORDABILITY_WARN_RATIO:
         return RuleResult("affordability", RuleStatus.PASS)
     return RuleResult(
         "affordability",

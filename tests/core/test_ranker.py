@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from loan_ranker.core.models import CreditBand, Product, RuleStatus
-from loan_ranker.core.ranker import rank_products
+from loan_ranker.core.ranker import rank_products, sort_by_lowest_rate
 from tests.core.samples import CUSTOMER, PRODUCT
 
 
@@ -53,3 +53,20 @@ def test_ranked_items_carry_price_and_filter() -> None:
     assert item.priced.expected_rate == 7.2
     assert item.priced.monthly_payment == 309_686
     assert item.filter.product_id == "P_가"
+
+
+def test_lowest_rate_order_can_differ_from_my_order() -> None:
+    ad_rates = {**PRODUCT.rates_by_band, CreditBand.GT_900: 3.0, CreditBand.FROM_701_TO_800: 9.0}
+    ad = replace(make_product("광고", 9.0), rates_by_band=ad_rates)
+    no_rate = replace(
+        make_product("없음", 6.0), rates_by_band={band: None for band in PRODUCT.rates_by_band}
+    )
+
+    ranked, excluded = rank_products(CUSTOMER, [ad, make_product("내것", 7.0), no_rate])
+    by_lowest = sort_by_lowest_rate([*ranked, *excluded])
+
+    assert [item.product.product_name for item in ranked] == ["내것", "광고"]
+    assert [(item.product.product_name, rate) for item, rate in by_lowest] == [
+        ("광고", 3.0),
+        ("내것", 5.0),
+    ]

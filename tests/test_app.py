@@ -26,7 +26,13 @@ def _on_result_screen(app: AppTest) -> bool:
     return any(button.key == "back" for button in app.button)
 
 
-def test_inputs_survive_going_to_result_and_back(app: AppTest) -> None:
+@pytest.fixture
+def filled(app: AppTest) -> AppTest:
+    return app.button(key="demo_A").click().run()
+
+
+def test_inputs_survive_going_to_result_and_back(filled: AppTest) -> None:
+    app = filled
     app.number_input(key="amount_man").set_value(2_000)
     app.segmented_control(key="term").set_value(12)
     app.button(key="submit").click().run()
@@ -40,7 +46,8 @@ def test_inputs_survive_going_to_result_and_back(app: AppTest) -> None:
     assert app.segmented_control(key="term").value == 12
 
 
-def test_amount_chip_adds_but_stops_at_limit(app: AppTest) -> None:
+def test_amount_chip_adds_but_stops_at_limit(filled: AppTest) -> None:
+    app = filled
     app.button(key="add_500").click().run()
     assert app.number_input(key="amount_man").value == 1_500
 
@@ -50,7 +57,8 @@ def test_amount_chip_adds_but_stops_at_limit(app: AppTest) -> None:
     assert app.number_input(key="amount_man").value == 10_000
 
 
-def test_other_purpose_asks_for_note(app: AppTest) -> None:
+def test_other_purpose_asks_for_note(filled: AppTest) -> None:
+    app = filled
     app.selectbox(key="purpose").set_value(Purpose.OTHER).run()
     app.button(key="submit").click().run()
     assert app.toast  # 내용을 안 적으면 안내가 뜨고 입력 화면에 머문다
@@ -58,4 +66,21 @@ def test_other_purpose_asks_for_note(app: AppTest) -> None:
     app.text_input(key="purpose_note").set_value("사업 운영비")
     app.button(key="submit").click().run()
 
+    assert _on_result_screen(app)
+
+
+def test_blank_required_answers_block_result(app: AppTest) -> None:
+    app.button(key="submit").click().run()
+
+    assert not app.exception
+    assert "신용점수" in app.toast[0].value
+    assert not _on_result_screen(app)
+
+
+def test_result_can_switch_to_lowest_rate_order(filled: AppTest) -> None:
+    app = filled
+    app.button(key="submit").click().run()
+    app.segmented_control(key="view").set_value("최저금리순").run()
+
+    assert not app.exception
     assert _on_result_screen(app)

@@ -1,10 +1,11 @@
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
 import pytest
 
-from loan_ranker.ai.writer import explain_items, template_explanation
-from loan_ranker.core.models import RankedItem, RateSource, TextSource
+from loan_ranker.ai.writer import explain_items, summarize, template_explanation, tidy_purpose
+from loan_ranker.core.models import Purpose, RankedItem, RateSource, Repayment, TextSource
 from loan_ranker.core.ranker import rank_products
 from loan_ranker.sources.fss_api import FssApiError, fetch_credit_loan_rows
 from loan_ranker.sources.repository import get_products, save_cache
@@ -114,36 +115,77 @@ def _ranked_item() -> RankedItem:
 
 
 def test_template_explanation_states_facts() -> None:
-    text = template_explanation(_ranked_item(), CUSTOMER)
+    item = _ranked_item()
+    text = template_explanation(item, CUSTOMER, best=item)
 
     assert "7.40%" in text
-    assert "310,603원" in text
-    assert "1,181,712원" in text
+    assert "가장 낮아요" in text
 
 
-def test_ai_text_without_numbers_falls_back_to_template() -> None:
-    def reply(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"content": [{"type": "text", "text": "좋은 상품이에요."}]})
+def test_template_explanation_compares_with_first() -> None:
+    dearer = replace(
+        PRODUCT, product_id="P2", rates_by_band={band: 8.4 for band in PRODUCT.rates_by_band}
+    )
+    ranked, _ = rank_products(CUSTOMER, [dearer, PRODUCT])
 
+    text = template_explanation(ranked[1], CUSTOMER, best=ranked[0])
+
+    assert "1.00%p 높아" in text
+
+
+def _reply(text: str, stop_reason: str = "end_turn") -> httpx.MockTransport:
+    body = {"stop_reason": stop_reason, "content": [{"type": "text", "text": text}]}
+    return httpx.MockTransport(lambda request: httpx.Response(200, json=body))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "좋은 상품이에요.",  # 금리가 빠짐
+        "금리가 7.40%이고 한도는 9,999만원이에요.",  # 없는 숫자를 지어냄
+        "금리 7.40%로 추천해요.",  # 권유
+    ],
+)
+def test_unsafe_ai_text_is_rejected(text: str) -> None:
+    out = explain_items((_ranked_item(),), CUSTOMER, llm_key="K", transport=_reply(text))
+
+    assert out[0].explanation_source is TextSource.TEMPLATE
+
+
+def test_cut_off_ai_text_is_rejected() -> None:
     out = explain_items(
-        (_ranked_item(),), CUSTOMER, llm_key="K", transport=httpx.MockTransport(reply)
+        (_ranked_item(),), CUSTOMER, llm_key="K", transport=_reply("금리 7.40%로", "max_tokens")
     )
 
     assert out[0].explanation_source is TextSource.TEMPLATE
-    assert "7.40%" in out[0].explanation
+
+
+def test_other_purpose_is_tidied_or_kept() -> None:
+    customer = replace(CUSTOMER, purpose=Purpose.OTHER, purpose_note="결혼식 잔금")
+
+    assert tidy_purpose(CUSTOMER) == CUSTOMER.purpose.value
+    assert tidy_purpose(customer) == "기타(결혼식 잔금)"
+    assert tidy_purpose(customer, "K", _reply("결혼 자금")) == "기타(결혼 자금)"
+    assert tidy_purpose(customer, "K", _reply("설명이 " * 20)) == "기타(결혼식 잔금)"
+
+
+def test_summary_uses_ai_text_only_with_known_numbers() -> None:
+    ranked, excluded = rank_products(CUSTOMER, [PRODUCT])
+
+    good, source = summarize(CUSTOMER, ranked, excluded, "K", _reply("부담이 크지 않아요."))
+    assert (good, source) == ("부담이 크지 않아요.", TextSource.AI)
+
+    text, source = summarize(CUSTOMER, ranked, excluded, "K", _reply("부담은 99%예요."))
+    assert source is TextSource.TEMPLATE
+    assert "310,603원" in text
 
 
 def test_ai_text_with_numbers_is_accepted() -> None:
-    def reply(request: httpx.Request) -> httpx.Response:
-        text = "금리 7.40%, 월 310,603원으로 안내드려요."
-        return httpx.Response(200, json={"content": [{"type": "text", "text": text}]})
-
-    out = explain_items(
-        (_ranked_item(),), CUSTOMER, llm_key="K", transport=httpx.MockTransport(reply)
-    )
+    text = "내 구간 금리가 7.40%로 가장 낮아요."
+    out = explain_items((_ranked_item(),), CUSTOMER, llm_key="K", transport=_reply(text))
 
     assert out[0].explanation_source is TextSource.AI
-    assert "310,603원" in out[0].explanation
+    assert out[0].explanation == text
 
 
 def test_network_failure_keeps_template() -> None:
@@ -155,3 +197,36 @@ def test_network_failure_keeps_template() -> None:
     )
 
     assert out[0].explanation_source is TextSource.TEMPLATE
+
+
+def test_bullet_summary_says_principal_is_left_out() -> None:
+    customer = replace(CUSTOMER, repayment=Repayment.BULLET)
+    product = replace(PRODUCT, repayments=frozenset({Repayment.BULLET}))
+    ranked, excluded = rank_products(customer, [product])
+
+    text, _ = summarize(customer, ranked, excluded)
+
+    assert "만기 원금을 뺀 상환 부담" in text
+
+    # AI가 이 말을 빼먹으면 쓰지 않는다
+    _, source = summarize(customer, ranked, excluded, "K", _reply("부담이 낮은 편이에요."))
+    assert source is TextSource.TEMPLATE
+
+
+def test_summary_explains_when_nothing_matches() -> None:
+    ranked, excluded = rank_products(CUSTOMER, [replace(PRODUCT, purposes=frozenset())])
+
+    text, _ = summarize(CUSTOMER, ranked, excluded)
+
+    assert "맞는 상품이 없어요" in text
+
+
+def test_only_top_items_call_ai() -> None:
+    products = [replace(PRODUCT, product_id=f"P{n}", product_name=f"상품{n}") for n in range(5)]
+    ranked, _ = rank_products(CUSTOMER, products)
+
+    out = explain_items(ranked, CUSTOMER, llm_key="K", transport=_reply("금리는 7.40%예요."))
+
+    assert [item.explanation_source for item in out] == [TextSource.AI] * 3 + [
+        TextSource.TEMPLATE
+    ] * 2

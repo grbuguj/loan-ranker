@@ -173,6 +173,7 @@ class PipelineResult:
 
     summary: str
     summary_source: TextSource
+    purpose_label: str  # 화면에 보일 목적. '기타'면 정리한 내용이 붙는다
     items: tuple[RankedItem, ...]  # 순위가 있는 상품 (통과 + 경고)
     excluded: tuple[RankedItem, ...]  # 제외된 상품과 사유
     rate_source: RateSource

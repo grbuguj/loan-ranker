@@ -26,7 +26,6 @@ def test_pipeline_separates_excluded_products() -> None:
     assert len(result.items) == 1
     assert len(result.excluded) == 1
     assert result.excluded[0].filter.status is RuleStatus.EXCLUDE
-    assert "1개" in result.summary
 
 
 def test_pipeline_rejects_invalid_customer() -> None:
