@@ -4,6 +4,7 @@
 """
 
 import os
+import shutil
 from enum import Enum
 from html import escape
 from pathlib import Path
@@ -33,6 +34,7 @@ from loan_ranker.sources.repository import get_products
 ROOT = Path(__file__).parent
 load_dotenv(ROOT / ".env")
 CACHE_PATH = ROOT / "data" / "cache" / "raw_fss_20261217.json"
+SNAPSHOT_PATH = ROOT / "data" / "fss_snapshot.json"
 OVERLAY_PATH = ROOT / "data" / "overlay.json"
 WON_PER_MAN = 10_000
 
@@ -442,6 +444,11 @@ st.html(ROOT / "assets" / "app.css")
 # 결과 화면에서는 입력칸이 사라지므로, 값을 다시 넣어 돌아왔을 때도 남아 있게 한다
 for input_key in INPUT_KEYS:
     st.session_state[input_key] = st.session_state.get(input_key)
+
+# 저장소를 새로 받으면 저장본이 없으므로, 함께 들어 있는 공시 자료로 시작한다
+if not CACHE_PATH.exists() and SNAPSHOT_PATH.exists():
+    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SNAPSHOT_PATH, CACHE_PATH)
 
 if not CACHE_PATH.exists() or not OVERLAY_PATH.exists():
     st.error("공시 자료 파일이 없어요. data/cache 와 data/overlay.json 을 확인해 주세요.")
