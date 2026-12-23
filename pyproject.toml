@@ -3,7 +3,7 @@ name = "loan-ranker"
 version = "0.1.0"
 description = "고객정보 확인 결과로 대출상품을 거르고 예상 금리 순으로 정렬하는 데모"
 authors = [
-    { name = "grbuguj", email = "bugs10613@gmail.com" }
+    { name = "grbuguj" }
 ]
 requires-python = ">=3.12"
 dependencies = [
