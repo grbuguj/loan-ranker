@@ -1,5 +1,5 @@
 {
-  "_note": "시연용 가정값입니다. 은행의 실제 대출 조건이 아닙니다. 목적·한도·기간·상환방식·대상은 공시 API에 없어서 규칙이 동작하는 모습을 보이려고 임의로 정했습니다. 금리만 실제 공시 값입니다.",
+  "_note": "시연용으로 임의로 정한 값. 실제 은행 조건 아님 (금리만 실제 공시)",
   "default": {"purposes": ["LIVING", "REFINANCE"], "max_amount": 30000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT"], "eligible_jobs": ["EMPLOYEE", "SELF_EMPLOYED", "OTHER"]},
   "products": {
     "0010001_CR0001A_1": {"_bank": "우리은행", "purposes": ["LIVING", "REFINANCE", "HOUSING"], "max_amount": 100000000, "terms_months": [12, 24, 36, 60], "repayments": ["EQUAL_PAYMENT", "BULLET"], "eligible_jobs": ["EMPLOYEE"]},

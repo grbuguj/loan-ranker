@@ -1,8 +1,4 @@
-"""고객 상황 요약, '기타' 목적 정리, 상품별 순서 이유를 문장으로 쓴다.
-
-원칙: 결정은 코드가 하고, 문장은 코드가 준 사실만 쓴다.
-템플릿 문장이 기본이고, LLM 문장은 검사를 통과했을 때만 대신 쓴다.
-"""
+"""화면에 나가는 문장. 템플릿이 기본이고 LLM 문장은 _polish 검사를 통과해야 씀"""
 
 from __future__ import annotations
 
@@ -27,9 +23,9 @@ from loan_ranker.core.models import (
 )
 from loan_ranker.core.ranker import lowest_rate
 
-AI_EXPLAIN_TOP = 3  # AI가 설명을 쓰는 상위 상품 수. 나머지는 기다리지 않게 템플릿을 쓴다
+AI_EXPLAIN_TOP = 3  # 전부 호출하면 10초 넘게 걸림
 MAX_PURPOSE_CHARS = 15
-# 심사 결과를 약속하거나 특정 상품을 권하는 말은 쓰지 않는다
+# 권유나 심사 결과를 약속하는 표현
 BANNED_WORDS = ("추천", "승인", "보장", "무조건")
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
@@ -45,7 +41,6 @@ def _polish(
     llm_key: str | None,
     transport: httpx.BaseTransport | None,
 ) -> tuple[str, TextSource]:
-    """사실 문장을 LLM으로 다듬는다. 검사를 통과하지 못하면 사실 문장을 그대로 돌려준다."""
     if not llm_key:
         return facts, TextSource.TEMPLATE
     prompt = (
@@ -68,18 +63,12 @@ def _polish(
     return (text, TextSource.AI) if accepted else (facts, TextSource.TEMPLATE)
 
 
-# ── '기타' 목적 정리 ──────────────────────────────────────────
-
-
 def tidy_purpose(
     customer: Customer,
     llm_key: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> str:
-    """화면에 보일 목적. '기타'면 고객이 적은 내용을 짧게 정리해 붙인다.
-
-    표시용이다. 상품을 거를 때는 고객이 고른 '기타'를 그대로 쓴다.
-    """
+    """화면 표시용. 필터에는 안 씀"""
     if customer.purpose is not Purpose.OTHER:
         return customer.purpose.value
     note = " ".join((customer.purpose_note or "").split())
@@ -96,17 +85,13 @@ def tidy_purpose(
             if text and len(text) <= MAX_PURPOSE_CHARS and "\n" not in text:
                 label = text
         except (httpx.HTTPError, KeyError, TypeError, ValueError):
-            pass  # 고객이 적은 내용을 그대로 쓴다
+            pass
     return f"기타({label})"
-
-
-# ── 고객 상황 요약 ────────────────────────────────────────────
 
 
 def template_summary(
     customer: Customer, ranked: Sequence[RankedItem], excluded: Sequence[RankedItem]
 ) -> str:
-    """고객 조건이 상환에 어떤 뜻인지 코드가 계산한 사실로 쓴다."""
     plan = f"{customer.amount // 10_000:,}만원"
     if customer.purpose is not Purpose.OTHER:
         plan = f"{customer.purpose.value} {plan}"
@@ -116,7 +101,7 @@ def template_summary(
             f"{len(excluded)}개 상품이 모두 제외됐으니 금액, 기간, 상환 방식을 바꿔 보세요."
         )
     best = ranked[0]
-    assert best.priced is not None  # 순위 항목에는 항상 가격이 있다
+    assert best.priced is not None
     monthly = f"{best.priced.monthly_payment:,}원"
     if customer.repayment is Repayment.BULLET:
         text = (
@@ -127,12 +112,12 @@ def template_summary(
         text = f"{plan}을 {customer.term_months}개월 동안 매달 약 {monthly}씩 갚는 계획이에요."
 
     ratio = affordability_ratio(customer, best.product)
-    assert ratio is not None  # 순위 항목에는 항상 금리가 있다
+    assert ratio is not None
     limit = f"{AFFORDABILITY_WARN_RATIO:.0%}"
     has_existing = customer.existing_payment_band is not ExistingPaymentBand.NONE
     subject = "기존 대출 상환까지 더하면" if has_existing else "기존 대출이 없어"
     if customer.repayment is Repayment.BULLET:
-        subject += " 만기 원금을 뺀"  # 부담 비율은 매달 내는 이자만 계산한다
+        subject += " 만기 원금을 뺀"  # 비율은 월 이자로만 계산됨
     if ratio > AFFORDABILITY_WARN_RATIO:
         verdict = f"기준 {limit}를 넘어 금액을 줄이거나 기간을 늘리는 방법도 살펴보세요."
     else:
@@ -147,9 +132,8 @@ def summarize(
     llm_key: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[str, TextSource]:
-    """(요약 문장, 누가 썼는지)를 돌려준다."""
     facts = template_summary(customer, ranked, excluded)
-    # 원금을 뺀 비율이라는 말이 빠지면 부담이 실제보다 작아 보이므로 꼭 남긴다
+    # 이 말이 빠지면 부담이 실제보다 작아 보임
     must_include = ("원금을 뺀",) if "원금을 뺀" in facts else ()
     return _polish(
         facts,
@@ -161,11 +145,7 @@ def summarize(
     )
 
 
-# ── 상품별 순서 이유 ──────────────────────────────────────────
-
-
 def template_explanation(item: RankedItem, customer: Customer, best: RankedItem) -> str:
-    """왜 이 순서인지와 확인할 점. best는 1위 상품이다."""
     assert item.priced is not None
     assert best.priced is not None
     band, rate = customer.credit_band.value, item.priced.expected_rate
@@ -199,7 +179,6 @@ def explain_items(
     llm_key: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[RankedItem, ...]:
-    """각 항목에 순서의 이유를 붙인다. 상위 몇 개만 AI가 다듬고, 키가 없으면 전부 템플릿이다."""
     if not items:
         return ()
 

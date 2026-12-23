@@ -36,7 +36,7 @@ RATE_GENERAL = {
     "crdt_grad_6": None,
     "crdt_grad_avg": 4.99,
 }
-RATE_BASE_ROW = {**RATE_GENERAL, "crdt_lend_rate_type": "B"}  # 기준금리 행은 무시해야 함
+RATE_BASE_ROW = {**RATE_GENERAL, "crdt_lend_rate_type": "B"}  # 기준금리 행
 
 
 def test_only_general_credit_products_are_kept() -> None:
@@ -81,7 +81,6 @@ def test_product_specific_overlay_overrides_default() -> None:
 
 
 def test_real_overlay_file_is_valid_for_every_product() -> None:
-    """오타(없는 목적 이름 등)가 있으면 여기서 바로 실패한다."""
     path = Path(__file__).parent.parent / "data" / "overlay.json"
     overlay = json.loads(path.read_text(encoding="utf-8"))
     base_rows = []

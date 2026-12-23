@@ -155,7 +155,7 @@ def test_affordability_warns_when_ratio_over_40_percent() -> None:
 
 
 def test_affordability_passes_when_rate_missing() -> None:
-    # 금리가 없으면 계산할 수 없음 → 금리 규칙이 이미 제외하므로 여기선 통과로 둔다
+    # 금리 없는 상품은 금리 규칙에서 제외됨
     customer = replace(CUSTOMER, credit_band=CreditBand.LE_700)
 
     result = check_affordability(customer, PRODUCT)

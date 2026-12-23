@@ -6,7 +6,6 @@ from tests.core.samples import CUSTOMER, PRODUCT
 
 
 def make_product(name: str, rate: float) -> Product:
-    """이름과 701~800점 금리만 다른 상품을 만든다."""
     return replace(
         PRODUCT,
         product_id=f"P_{name}",

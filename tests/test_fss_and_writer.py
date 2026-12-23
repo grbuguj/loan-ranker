@@ -42,7 +42,6 @@ def test_fetch_raises_on_api_error_code() -> None:
 
 
 def _make_cache(tmp_path: Path) -> tuple[Path, Path]:
-    """테스트용 임시 캐시와 overlay를 만든다. 실제 data 폴더에는 손대지 않는다."""
     cache = tmp_path / "cache.json"
     save_cache(cache, [{**BASE_GENERAL, "dcls_month": "202611"}, BASE_MINUS], [RATE_GENERAL])
     overlay = tmp_path / "overlay.json"
@@ -141,8 +140,8 @@ def _reply(text: str, stop_reason: str = "end_turn") -> httpx.MockTransport:
 @pytest.mark.parametrize(
     "text",
     [
-        "좋은 상품이에요.",  # 금리가 빠짐
-        "금리가 7.40%이고 한도는 9,999만원이에요.",  # 없는 숫자를 지어냄
+        "좋은 상품이에요.",  # 금리 없음
+        "금리가 7.40%이고 한도는 9,999만원이에요.",  # 없는 숫자
         "금리 7.40%로 추천해요.",  # 권유
     ],
 )
@@ -208,7 +207,6 @@ def test_bullet_summary_says_principal_is_left_out() -> None:
 
     assert "만기 원금을 뺀 상환 부담" in text
 
-    # AI가 이 말을 빼먹으면 쓰지 않는다
     _, source = summarize(customer, ranked, excluded, "K", _reply("부담이 낮은 편이에요."))
     assert source is TextSource.TEMPLATE
 

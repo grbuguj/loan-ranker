@@ -1,7 +1,4 @@
-"""휴대폰 앱처럼 쓰는 Streamlit 화면. 실행: uv run python -m streamlit run app.py
-
-입력 화면과 결과 화면을 오간다. PC에서 열어도 가운데에 휴대폰 크기로 보인다.
-"""
+"""조건 입력 / 상품 비교 화면"""
 
 import os
 import shutil
@@ -38,7 +35,7 @@ SNAPSHOT_PATH = ROOT / "data" / "fss_snapshot.json"
 OVERLAY_PATH = ROOT / "data" / "overlay.json"
 WON_PER_MAN = 10_000
 
-# 반드시 답해야 하는 항목. 하나라도 비면 결과를 보여 주지 않는다
+# 필수 항목
 REQUIRED = {
     "amount_man": "희망 금액",
     "term": "대출 기간",
@@ -49,10 +46,9 @@ REQUIRED = {
     "existing": "기존 대출 상환액",
     "credit": "신용점수",
 }
-# 화면을 오가도 유지할 입력값. 처음에는 모두 비어 있다
 INPUT_KEYS = [*REQUIRED, "purpose_note", "salary"]
 
-# 시연용 가상 고객 3명
+# 시연용 고객
 DEMO_CUSTOMERS: dict[str, dict[str, object]] = {
     "A": {
         "amount_man": 1_000,
@@ -92,12 +88,12 @@ VIEW_MINE, VIEW_LOWEST = "내 예상 금리순", "최저금리순"
 MAX_AMOUNT_MAN = 10_000
 AMOUNT_CHIPS = [100, 500, 1_000]
 
-# 공시의 정식 이름이 길거나 낯선 은행은 흔히 부르는 이름으로 보여 준다
+# 공시에는 법인명으로 올라와 있음
 SHORT_NAMES = {"한국스탠다드차타드은행": "SC제일은행", "중소기업은행": "기업은행"}
 
 
 def enum_select[E: Enum](label: str, enum_cls: type[E], key: str) -> E | None:
-    """Enum 값을 한글 라벨로 고르게 하는 선택 상자. 글자 입력은 막아 키보드가 안 뜨게 한다."""
+    # filter_mode=None: 모바일에서 키보드 안 뜨게
     return st.selectbox(
         f"{label} :blue[*]",
         list(enum_cls),
@@ -114,18 +110,17 @@ def bank_name(item: RankedItem) -> str:
 
 
 def product_name(item: RankedItem) -> str:
-    # 공시 원문에 줄바꿈이 섞여 있다
+    # 공시 상품명에 줄바꿈이 들어 있는 경우가 있음 (기업은행)
     return escape("".join(item.product.product_name.splitlines()))
 
 
 def ai_text(text: str, source: TextSource) -> str:
-    """AI가 쓴 문장에만 AI 표시를 붙인다."""
     mark = '<span class="ai">AI</span>' if source is TextSource.AI else ""
     return f"{mark}{escape(text)}"
 
 
 def app_bar(title: str, step: int) -> str:
-    """상단 바와 진행 막대. 고객정보 확인(1) → 조건 입력(2) → 상품 비교(3) → 신청(4)."""
+    # 1 고객정보 확인, 2 조건 입력, 3 상품 비교, 4 신청
     return (
         f'<div class="bar">{title}<span><b>{step}</b> / 4</span></div>'
         f'<div class="track"><i style="width:{step * 25}%"></i></div>'
@@ -133,7 +128,6 @@ def app_bar(title: str, step: int) -> str:
 
 
 def loading(text: str) -> str:
-    """앱 화면 전체를 덮는 로딩 표시."""
     return (
         f'<div class="load" role="status"><i></i><b>{text}</b>'
         "<span>잠시만 기다려 주세요</span></div>"
@@ -145,8 +139,7 @@ def key_value(label: str, value: str, extra: str = "") -> str:
 
 
 def item_row(item: RankedItem, amount: int, repayment: Repayment) -> str:
-    """순위 한 줄. 누르면 상환 내역이 펼쳐진다."""
-    assert item.priced is not None  # 순위 항목은 항상 가격이 있다
+    assert item.priced is not None
     monthly, interest = item.priced.monthly_payment, item.priced.total_interest
     is_bullet = repayment is Repayment.BULLET
     monthly_label = "월 이자" if is_bullet else "월 상환액"
@@ -178,7 +171,6 @@ def item_row(item: RankedItem, amount: int, repayment: Repayment) -> str:
 
 
 def lowest_row(position: int, item: RankedItem, lowest: float) -> str:
-    """최저금리순 한 줄. 오른쪽 아래에 이 고객이 실제로 받을 금리와 순위를 함께 보여 준다."""
     if item.priced is None:
         mine = '<span class="no-fit">나는 조건 안 맞음</span>'
     else:
@@ -194,7 +186,7 @@ def lowest_row(position: int, item: RankedItem, lowest: float) -> str:
 
 
 def gap_message(by_lowest: list[tuple[RankedItem, float]]) -> str:
-    """최저금리 상위 3개 중 이 고객에게 순위가 가장 많이 밀리는 상품을 한 줄로 알려 준다."""
+    """최저금리 상위 3개 중 내 순위가 제일 많이 밀리는 상품"""
     top = [(position, item) for position, (item, _) in enumerate(by_lowest[:3], start=1)]
     excluded = next(((p, i) for p, i in top if i.rank is None), None)
     if excluded:
@@ -209,7 +201,6 @@ def gap_message(by_lowest: list[tuple[RankedItem, float]]) -> str:
 
 
 def excluded_row(item: RankedItem) -> str:
-    """제외된 상품과 사유."""
     reasons = "<br>".join(
         escape(r.reason) for r in item.filter.rules if r.status is RuleStatus.EXCLUDE and r.reason
     )
@@ -221,24 +212,20 @@ def excluded_row(item: RankedItem) -> str:
 
 
 def add_amount(man: int) -> None:
-    """금액 버튼을 누르면 더한다. 상한을 넘지 않는다."""
     current = int(st.session_state.amount_man or 0)
     st.session_state.amount_man = min(current + man, MAX_AMOUNT_MAN)
 
 
 def fill_demo(name: str) -> None:
-    """가상 고객의 답을 한 번에 채운다."""
     for key in INPUT_KEYS:
         st.session_state[key] = DEMO_CUSTOMERS[name].get(key)
 
 
 def missing_answers() -> list[str]:
-    """아직 답하지 않은 필수 항목 이름."""
     return [label for key, label in REQUIRED.items() if st.session_state[key] is None]
 
 
 def read_customer() -> Customer:
-    """화면에 입력된 값을 고객 양식으로 옮긴다."""
     s = st.session_state
     return Customer(
         purpose=s.purpose,
@@ -390,7 +377,6 @@ def show_result(result: PipelineResult) -> None:
 
 
 def lowest_view(result: PipelineResult) -> str:
-    """광고처럼 최저금리만 보고 정렬한 목록."""
     by_lowest = sort_by_lowest_rate([*result.items, *result.excluded])
     rows = "".join(
         lowest_row(position, item, rate) for position, (item, rate) in enumerate(by_lowest, start=1)
@@ -403,7 +389,6 @@ def lowest_view(result: PipelineResult) -> str:
 
 
 def my_view(result: PipelineResult, amount: int) -> str:
-    """이 고객이 받을 금리로 정렬한 목록과 제외된 상품."""
     s = st.session_state
     parts = []
     if result.items:
@@ -441,11 +426,11 @@ def legal_note(result: PipelineResult) -> str:
 st.set_page_config(page_title="대출 금리 비교", layout="centered")
 st.html(ROOT / "assets" / "app.css")
 
-# 결과 화면에서는 입력칸이 사라지므로, 값을 다시 넣어 돌아왔을 때도 남아 있게 한다
+# 위젯이 화면에서 빠지면 streamlit이 값을 지워서 매번 다시 넣어 줌
 for input_key in INPUT_KEYS:
     st.session_state[input_key] = st.session_state.get(input_key)
 
-# 저장소를 새로 받으면 저장본이 없으므로, 함께 들어 있는 공시 자료로 시작한다
+# 처음 실행이면 같이 넣어 둔 공시 자료를 캐시로 사용
 if not CACHE_PATH.exists() and SNAPSHOT_PATH.exists():
     CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SNAPSHOT_PATH, CACHE_PATH)

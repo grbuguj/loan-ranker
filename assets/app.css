@@ -3,10 +3,10 @@
 :root {
   --blue: #3182f6; --blue-dark: #1b64da; --blue-soft: #e8f3ff;
   --text: #191f28; --mid: #4e5968; --sub: #6b7684; --line: #e5e8eb; --bg: #f2f4f6;
-  --side: 20px; /* 모든 내용의 좌우 여백 */
+  --side: 20px;
 }
 
-/* ── 앱 틀: 상단 바 / 스크롤 영역 / 하단 버튼 ───────────── */
+/* 레이아웃 */
 header[data-testid="stHeader"], footer { display: none; }
 html, body, .stApp, .stApp button, .stApp input, .stApp p {
   font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo",
@@ -56,7 +56,7 @@ html, body, .stApp, .stApp button, .stApp input, .stApp p {
   background: var(--blue-dark); color: #fff; }
 .st-key-cta button p { font-size: 17px; font-weight: 600; }
 
-/* 로딩: 앱 화면 전체를 덮고 가운데에 표시 */
+/* 로딩 */
 .st-key-loading { position: absolute; inset: 0; width: auto !important; z-index: 10;
   background: #fff; }
 .load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
@@ -68,7 +68,7 @@ html, body, .stApp, .stApp button, .stApp input, .stApp p {
 .load span { margin-top: 6px; font-size: 14px; color: var(--sub); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ── 입력 화면 ─────────────────────────────────────────── */
+/* 입력 화면 */
 .st-key-sec_loan, .st-key-sec_me {
   box-sizing: border-box; background: #fff; padding: 12px var(--side) 4px; gap: 0 !important;
 }
@@ -86,7 +86,7 @@ html, body, .stApp, .stApp button, .stApp input, .stApp p {
   border-radius: 8px; background: var(--blue-soft); color: var(--blue-dark); }
 .st-key-demo button p { font-size: 12px; font-weight: 600; white-space: nowrap; }
 
-/* 금액: 크게, 밑줄 하나 */
+/* 금액 */
 .st-key-amount_man { position: relative; }
 .st-key-amount_man::after { content: "만원"; position: absolute; right: 0; bottom: 11px;
   font-size: 18px; font-weight: 600; color: var(--text); }
@@ -106,10 +106,9 @@ html, body, .stApp, .stApp button, .stApp input, .stApp p {
   border-radius: 10px; background: var(--bg); color: var(--mid); }
 .st-key-chips button p { font-size: 13px; font-weight: 600; }
 
-/* 기간·상환방식: 붙어 있는 선택 버튼 */
 [data-testid="stButtonGroup"] { margin-top: 4px; }
 
-/* 나머지: 왼쪽 이름, 오른쪽 값 */
+/* 선택 목록 */
 [data-testid="stSelectbox"] { display: flex; align-items: center; height: 40px; }
 [data-testid="stSelectbox"] > label { flex: 0 0 auto; margin: 0; min-height: 0; }
 [data-testid="stSelectbox"] > label p { font-size: 15px; color: var(--mid); white-space: nowrap; }
@@ -123,7 +122,7 @@ html, body, .stApp, .stApp button, .stApp input, .stApp p {
 .st-key-purpose { margin-top: 4px; }
 .st-key-purpose_note { padding-bottom: 10px; }
 
-/* ── 결과 화면 ─────────────────────────────────────────── */
+/* 결과 화면 */
 .block { background: #fff; padding: 20px var(--side); margin-bottom: 10px; line-height: 1.45; }
 .num { font-variant-numeric: tabular-nums; }
 .hl { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1.4; }

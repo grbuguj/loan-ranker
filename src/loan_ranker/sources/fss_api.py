@@ -1,4 +1,4 @@
-"""금융감독원 finlife 공시 API(신용대출) 호출. 페이지를 끝까지 받아서 행 목록으로 돌려준다."""
+"""금감원 금융상품한눈에 신용대출 API"""
 
 from __future__ import annotations
 
@@ -12,14 +12,14 @@ TIMEOUT_SECONDS = 10.0
 
 
 class FssApiError(RuntimeError):
-    """공시 API가 오류 코드를 돌려줬을 때."""
+    """err_cd가 000이 아닐 때"""
 
 
 def fetch_credit_loan_rows(
     api_key: str,
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """(기본 행 목록, 금리 행 목록)을 모든 페이지에 걸쳐 모아서 돌려준다."""
+    """(baseList, optionList)"""
     base_rows: list[dict[str, Any]] = []
     option_rows: list[dict[str, Any]] = []
 

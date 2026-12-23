@@ -1,5 +1,3 @@
-"""테스트에서 같이 쓰는 기본 고객과 상품. 필요한 칸만 replace()로 바꿔 쓴다."""
-
 from loan_ranker.core.models import (
     CreditBand,
     Customer,

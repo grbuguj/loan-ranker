@@ -1,11 +1,8 @@
-"""고객 입력이 계산 가능한 값인지 검사한다. 문제가 있으면 사유 목록을 돌려준다."""
-
 from loan_ranker.config import ALLOWED_TERMS_MONTHS, MAX_LOAN_AMOUNT
 from loan_ranker.core.models import Customer, Purpose
 
 
 def validate_customer(customer: Customer) -> list[str]:
-    """문제가 없으면 빈 목록, 있으면 사람이 읽을 사유 목록을 돌려준다."""
     errors: list[str] = []
 
     if customer.amount <= 0:

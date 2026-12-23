@@ -1,5 +1,3 @@
-"""화면을 실제로 눌러 보는 테스트. 공시 호출은 가짜로 바꿔서 네트워크를 쓰지 않는다."""
-
 from pathlib import Path
 
 import pytest
@@ -61,7 +59,7 @@ def test_other_purpose_asks_for_note(filled: AppTest) -> None:
     app = filled
     app.selectbox(key="purpose").set_value(Purpose.OTHER).run()
     app.button(key="submit").click().run()
-    assert app.toast  # 내용을 안 적으면 안내가 뜨고 입력 화면에 머문다
+    assert app.toast
 
     app.text_input(key="purpose_note").set_value("사업 운영비")
     app.button(key="submit").click().run()
